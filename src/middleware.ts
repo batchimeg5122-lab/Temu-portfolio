@@ -1,21 +1,12 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
-export function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl
-
-  // Allow login page and public routes
-  if (
-    pathname === '/admin/login' ||
-    pathname.startsWith('/api/') ||
-    pathname.startsWith('/_next/') ||
-    pathname === '/'
-  ) {
-    return NextResponse.next()
-  }
-
-  // For admin routes, we rely on client-side auth check (Firebase token)
-  // The actual verification happens in API routes and admin layout
+/**
+ * Бодит auth check нь client дээр (admin layout) болон server дээр
+ * (API route) хоёр давхар явагдана. Энд зүгээр л бэлэн байгаагаа
+ * тэмдэглээд цааш дамжуулна.
+ */
+export function middleware(_request: NextRequest) {
   return NextResponse.next()
 }
 

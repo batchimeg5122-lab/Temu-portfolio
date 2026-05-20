@@ -3,12 +3,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import Image from 'next/image'
 import { motion } from 'framer-motion'
-import { Upload, Trash2, Copy, Check, Loader2, Image as ImageIcon, Film } from 'lucide-react'
+import { Upload, Trash2, Copy, Check, Film, Image as ImageIcon } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useDropzone } from 'react-dropzone'
 import { useAuth } from '@/hooks/useAuth'
-import { MediaFile } from '@/types'
-import { formatFileSize, formatDate } from '@/lib/utils'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Spinner } from '@/components/ui/Spinner'
+import { formatFileSize, formatShortDate } from '@/lib/utils'
+import type { MediaFile } from '@/types'
 
 export default function AdminMediaPage() {
   const { getAuthHeaders } = useAuth()
@@ -19,12 +22,12 @@ export default function AdminMediaPage() {
   const [copied, setCopied] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
 
-  const fetchMedia = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const headers = await getAuthHeaders()
-      const res = await fetch('/api/upload', { headers: headers as Record<string, string> })
-      const data = await res.json()
-      if (data.success) setMedia(data.data)
+      const res = await fetch('/api/upload', { headers })
+      const json = await res.json()
+      if (json.success) setMedia(json.data)
     } catch {
       toast.error('Failed to load media')
     } finally {
@@ -32,35 +35,37 @@ export default function AdminMediaPage() {
     }
   }, [getAuthHeaders])
 
-  useEffect(() => { fetchMedia() }, [fetchMedia])
+  useEffect(() => {
+    load()
+  }, [load])
 
-  const onDrop = useCallback(async (acceptedFiles: File[]) => {
-    if (!acceptedFiles.length) return
-    setUploading(true)
-
-    for (const file of acceptedFiles) {
-      try {
-        const formData = new FormData()
-        formData.append('file', file)
-        formData.append('folder', 'portfolio/media')
-
-        const headers = await getAuthHeaders()
-        const res = await fetch('/api/upload', {
-          method: 'POST',
-          headers: headers as Record<string, string>,
-          body: formData,
-        })
-        const data = await res.json()
-        if (data.success) {
-          setMedia(prev => [data.data, ...prev])
-          toast.success(`${file.name} uploaded!`)
+  const onDrop = useCallback(
+    async (files: File[]) => {
+      if (!files.length) return
+      setUploading(true)
+      for (const file of files) {
+        try {
+          const fd = new FormData()
+          fd.append('file', file)
+          fd.append('folder', 'portfolio/media')
+          const headers = await getAuthHeaders()
+          const res = await fetch('/api/upload', { method: 'POST', headers, body: fd })
+          const json = await res.json()
+          if (json.success) {
+            // optimistic add (Cloudinary returns slightly different shape)
+            await load()
+            toast.success(`${file.name} uploaded`)
+          } else {
+            toast.error(`${file.name}: ${json.error}`)
+          }
+        } catch {
+          toast.error(`Failed: ${file.name}`)
         }
-      } catch {
-        toast.error(`Failed to upload ${file.name}`)
       }
-    }
-    setUploading(false)
-  }, [getAuthHeaders])
+      setUploading(false)
+    },
+    [getAuthHeaders, load],
+  )
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
@@ -71,8 +76,8 @@ export default function AdminMediaPage() {
   async function copyUrl(url: string, id: string) {
     await navigator.clipboard.writeText(url)
     setCopied(id)
-    toast.success('URL copied!')
-    setTimeout(() => setCopied(null), 2000)
+    toast.success('URL copied')
+    setTimeout(() => setCopied(null), 1800)
   }
 
   async function handleDelete(file: MediaFile) {
@@ -82,145 +87,178 @@ export default function AdminMediaPage() {
       const headers = await getAuthHeaders()
       const res = await fetch(`/api/upload/${encodeURIComponent(file.publicId)}`, {
         method: 'DELETE',
-        headers: headers as Record<string, string>,
+        headers,
       })
-      const data = await res.json()
-      if (data.success) {
-        setMedia(prev => prev.filter(m => m.id !== file.id))
+      const json = await res.json()
+      if (json.success) {
+        setMedia((prev) => prev.filter((m) => m.id !== file.id))
         if (selected === file.id) setSelected(null)
-        toast.success('File deleted')
+        toast.success('Deleted')
       } else {
-        toast.error(data.error || 'Delete failed')
+        toast.error(json.error)
       }
-    } catch {
-      toast.error('Delete failed')
     } finally {
       setDeleting(null)
     }
   }
 
-  const selectedFile = media.find(m => m.id === selected)
+  const selectedFile = media.find((m) => m.id === selected)
 
   return (
     <div className="max-w-7xl mx-auto">
-      <div className="mb-8">
-        <h1 className="font-display text-3xl text-surface-DEFAULT">Media Library<span className="text-accent">.</span></h1>
-        <p className="font-body text-sm text-ink-400 mt-1">{media.length} files stored in Cloudinary</p>
+      <div className="mb-6">
+        <h1 className="display-3 mb-1">Media library</h1>
+        <p className="text-sm text-neutral-500">
+          {media.length} files stored in Cloudinary
+        </p>
       </div>
 
-      {/* Upload Zone */}
+      {/* Dropzone */}
       <div
         {...getRootProps()}
-        className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all mb-8 ${
-          isDragActive ? 'border-accent bg-accent/5' : 'border-ink-700 hover:border-accent/50'
-        }`}
+        className={
+          isDragActive
+            ? 'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all mb-6 border-brand-500 bg-brand-50'
+            : 'border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-all mb-6 border-neutral-200 hover:border-brand-300 hover:bg-brand-50/30'
+        }
       >
         <input {...getInputProps()} />
         {uploading ? (
-          <div className="flex flex-col items-center gap-3">
-            <Loader2 className="animate-spin text-accent" size={32} />
-            <p className="font-body text-sm text-ink-400">Uploading...</p>
+          <div className="flex flex-col items-center gap-2">
+            <Spinner size={26} className="text-brand-600" />
+            <p className="text-sm text-neutral-500">Uploading…</p>
           </div>
         ) : (
-          <div className="flex flex-col items-center gap-3">
-            <Upload className={isDragActive ? 'text-accent' : 'text-ink-500'} size={32} />
-            <p className="font-body text-sm text-surface">
+          <div className="flex flex-col items-center gap-2">
+            <Upload className={isDragActive ? 'text-brand-600' : 'text-neutral-400'} size={26} />
+            <p className="text-sm font-medium text-neutral-900">
               {isDragActive ? 'Drop files here' : 'Drag & drop or click to upload'}
             </p>
-            <p className="font-mono text-xs text-ink-600">Images and videos supported</p>
+            <p className="text-[11px] text-neutral-400">Images and videos · up to 10MB each</p>
           </div>
         )}
       </div>
 
-      <div className="flex gap-6">
+      <div className="flex flex-col lg:flex-row gap-5">
         {/* Grid */}
         <div className="flex-1">
           {loading ? (
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="skeleton aspect-square rounded-xl" />
+                <Skeleton key={i} className="aspect-square" />
               ))}
             </div>
           ) : media.length === 0 ? (
-            <div className="card-dark p-16 text-center">
-              <ImageIcon className="text-ink-600 mx-auto mb-3" size={32} />
-              <p className="font-body text-ink-400">No media files yet. Upload some!</p>
-            </div>
+            <EmptyState
+              icon={ImageIcon}
+              title="No media yet"
+              description="Drag files into the box above to start your library."
+            />
           ) : (
             <div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
               {media.map((file, i) => (
-                <motion.div
+                <motion.button
                   key={file.id}
-                  initial={{ opacity: 0, scale: 0.95 }}
+                  initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.02 }}
+                  type="button"
                   onClick={() => setSelected(selected === file.id ? null : file.id)}
-                  className={`relative aspect-square rounded-xl overflow-hidden cursor-pointer transition-all group ${
-                    selected === file.id ? 'ring-2 ring-accent' : 'hover:ring-1 hover:ring-accent/40'
-                  }`}
+                  className={
+                    selected === file.id
+                      ? 'relative aspect-square rounded-xl overflow-hidden cursor-pointer transition-all ring-2 ring-brand-600 ring-offset-2 ring-offset-neutral-50'
+                      : 'relative aspect-square rounded-xl overflow-hidden cursor-pointer transition-all hover:ring-2 hover:ring-brand-200 hover:ring-offset-2 hover:ring-offset-neutral-50'
+                  }
                 >
-                  <div className="w-full h-full bg-surface-elevated">
+                  <div className="w-full h-full bg-neutral-100">
                     {file.resourceType === 'image' ? (
                       <Image src={file.secureUrl} alt={file.publicId} fill className="object-cover" />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <Film className="text-ink-500" size={24} />
+                      <div className="w-full h-full flex items-center justify-center text-neutral-400">
+                        <Film size={26} />
                       </div>
                     )}
                   </div>
-                  {/* Hover overlay */}
-                  <div className="absolute inset-0 bg-ink/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  {/* Hover actions */}
+                  <div className="absolute inset-0 bg-neutral-900/0 hover:bg-neutral-900/50 transition-colors group flex items-center justify-center gap-1.5 opacity-0 hover:opacity-100">
                     <button
-                      onClick={(e) => { e.stopPropagation(); copyUrl(file.secureUrl, file.id) }}
-                      className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-ink hover:bg-accent transition-colors"
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        copyUrl(file.secureUrl, file.id)
+                      }}
+                      className="w-8 h-8 rounded-lg bg-white text-neutral-700 hover:bg-brand-600 hover:text-white transition-colors flex items-center justify-center"
+                      type="button"
                     >
                       {copied === file.id ? <Check size={14} /> : <Copy size={14} />}
                     </button>
                     <button
-                      onClick={(e) => { e.stopPropagation(); handleDelete(file) }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        handleDelete(file)
+                      }}
                       disabled={deleting === file.id}
-                      className="w-8 h-8 rounded-lg bg-surface flex items-center justify-center text-ink hover:bg-red-500 hover:text-white transition-colors"
+                      className="w-8 h-8 rounded-lg bg-white text-neutral-700 hover:bg-red-600 hover:text-white transition-colors flex items-center justify-center"
+                      type="button"
                     >
-                      {deleting === file.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                      {deleting === file.id ? <Spinner /> : <Trash2 size={14} />}
                     </button>
                   </div>
-                </motion.div>
+                </motion.button>
               ))}
             </div>
           )}
         </div>
 
-        {/* Detail panel */}
+        {/* Detail */}
         {selectedFile && (
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
+          <motion.aside
+            initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
-            className="w-64 flex-shrink-0 card-dark p-4 self-start sticky top-6"
+            className="lg:w-72 shrink-0 card p-4 self-start lg:sticky lg:top-20"
           >
-            <div className="aspect-square rounded-xl overflow-hidden bg-surface-elevated mb-4">
+            <div className="aspect-square rounded-xl overflow-hidden bg-neutral-100 mb-4 relative">
               {selectedFile.resourceType === 'image' ? (
-                <Image src={selectedFile.secureUrl} alt={selectedFile.publicId} width={256} height={256} className="w-full h-full object-cover" />
+                <Image
+                  src={selectedFile.secureUrl}
+                  alt={selectedFile.publicId}
+                  fill
+                  className="object-cover"
+                />
               ) : (
-                <div className="w-full h-full flex items-center justify-center"><Film className="text-ink-500" size={40} /></div>
+                <div className="w-full h-full flex items-center justify-center text-neutral-400">
+                  <Film size={36} />
+                </div>
               )}
             </div>
-            <div className="space-y-2">
-              <p className="font-mono text-xs text-ink-400 break-all">{selectedFile.publicId}</p>
-              <div className="divider" />
-              <div className="space-y-1 font-mono text-xs text-ink-500">
-                <p>Size: {formatFileSize(selectedFile.bytes)}</p>
-                {selectedFile.width && <p>Dimensions: {selectedFile.width}×{selectedFile.height}</p>}
-                <p>Format: {selectedFile.format?.toUpperCase()}</p>
-                <p>Added: {formatDate(selectedFile.createdAt)}</p>
-              </div>
-              <button
-                onClick={() => copyUrl(selectedFile.secureUrl, selectedFile.id)}
-                className="w-full btn-primary text-xs py-2 justify-center mt-2"
-              >
-                {copied === selectedFile.id ? <><Check size={12} /> Copied!</> : <><Copy size={12} /> Copy URL</>}
-              </button>
-            </div>
-          </motion.div>
+            <p className="text-xs font-mono text-neutral-700 break-all mb-3">
+              {selectedFile.publicId}
+            </p>
+            <div className="divider mb-3" />
+            <ul className="space-y-1 text-xs text-neutral-500">
+              <li>Size: {formatFileSize(selectedFile.bytes)}</li>
+              {selectedFile.width && (
+                <li>
+                  Dimensions: {selectedFile.width}×{selectedFile.height}
+                </li>
+              )}
+              <li>Format: {selectedFile.format?.toUpperCase()}</li>
+              <li>Added: {formatShortDate(selectedFile.createdAt)}</li>
+            </ul>
+            <button
+              onClick={() => copyUrl(selectedFile.secureUrl, selectedFile.id)}
+              className="btn-primary w-full text-xs py-2 mt-4"
+            >
+              {copied === selectedFile.id ? (
+                <>
+                  <Check size={12} /> Copied
+                </>
+              ) : (
+                <>
+                  <Copy size={12} /> Copy URL
+                </>
+              )}
+            </button>
+          </motion.aside>
         )}
       </div>
     </div>

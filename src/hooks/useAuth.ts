@@ -5,67 +5,62 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
-  User,
+  type User,
 } from 'firebase/auth'
-import { auth } from '@/lib/firebase'
+import { getFirebaseAuth } from '@/lib/firebase'
+
+type SignInResult =
+  | { success: true; user: User }
+  | { success: false; error: string }
+
+type SignOutResult = { success: true } | { success: false; error: string }
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
-  const [token, setToken] = useState<string | null>(null)
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        setUser(firebaseUser)
-        const idToken = await firebaseUser.getIdToken()
-        setToken(idToken)
-        localStorage.setItem('auth_token', idToken)
-      } else {
-        setUser(null)
-        setToken(null)
-        localStorage.removeItem('auth_token')
-      }
+    // Зөвхөн client дээр initialize хийнэ.
+    const auth = getFirebaseAuth()
+    return onAuthStateChanged(auth, (firebaseUser) => {
+      setUser(firebaseUser)
       setLoading(false)
     })
-
-    return () => unsubscribe()
   }, [])
 
-  const signIn = useCallback(async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
     try {
-      const credential = await signInWithEmailAndPassword(auth, email, password)
-      const idToken = await credential.user.getIdToken()
-      setToken(idToken)
-      return { success: true, user: credential.user }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Sign in failed'
+      const auth = getFirebaseAuth()
+      const cred = await signInWithEmailAndPassword(auth, email, password)
+      return { success: true, user: cred.user }
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error
+          ? e.message.replace('Firebase: ', '').replace(/\s*\(auth\/[^)]+\)\.?/, '')
+          : 'Sign in failed'
       return { success: false, error: message }
     }
   }, [])
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (): Promise<SignOutResult> => {
     try {
+      const auth = getFirebaseAuth()
       await firebaseSignOut(auth)
-      localStorage.removeItem('auth_token')
       return { success: true }
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Sign out failed'
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : 'Sign out failed'
       return { success: false, error: message }
     }
   }, [])
 
-  const getAuthHeaders = useCallback(async () => {
-    if (user) {
-      const freshToken = await user.getIdToken()
-      return { Authorization: `Bearer ${freshToken}` }
-    }
-    const storedToken = localStorage.getItem('auth_token')
-    if (storedToken) {
-      return { Authorization: `Bearer ${storedToken}` }
-    }
-    return {}
+  /**
+   * Хамгийн сүүлийн ID token-ийг авч, Authorization header болгож буцаана.
+   */
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
+    if (!user) return {}
+    const token = await user.getIdToken()
+    return { Authorization: `Bearer ${token}` }
   }, [user])
 
-  return { user, loading, token, signIn, signOut, getAuthHeaders }
+  return { user, loading, signIn, signOut, getAuthHeaders }
 }

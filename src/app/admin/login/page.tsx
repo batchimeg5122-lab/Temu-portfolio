@@ -1,11 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react'
+import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/hooks/useAuth'
+import { Spinner, FullPageSpinner } from '@/components/ui/Spinner'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -13,12 +15,10 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    if (!loading && user) {
-      router.push('/admin/dashboard')
-    }
+    if (!loading && user) router.push('/admin/dashboard')
   }, [user, loading, router])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -27,107 +27,126 @@ export default function LoginPage() {
       toast.error('Please fill in all fields')
       return
     }
-
-    setIsLoading(true)
-    const result = await signIn(email, password)
-    setIsLoading(false)
-
-    if (result.success) {
-      toast.success('Welcome back!')
+    setSubmitting(true)
+    const res = await signIn(email, password)
+    setSubmitting(false)
+    if (res.success) {
+      toast.success('Welcome back')
       router.push('/admin/dashboard')
     } else {
-      toast.error(result.error || 'Invalid credentials')
+      toast.error(res.error || 'Login failed')
     }
   }
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-surface-dark flex items-center justify-center">
-        <Loader2 className="animate-spin text-accent" size={32} />
-      </div>
-    )
-  }
+  if (loading) return <FullPageSpinner />
 
   return (
-    <main className="min-h-screen bg-surface-dark bg-grid flex items-center justify-center p-6">
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[400px] h-[400px] bg-accent/5 rounded-full blur-[100px] pointer-events-none" />
-
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="relative w-full max-w-md"
-      >
-        <div className="card-dark p-8">
-          {/* Logo */}
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-2xl bg-accent/10 border border-accent/20 flex items-center justify-center mx-auto mb-4">
-              <span className="font-mono text-accent font-bold text-xl">A</span>
-            </div>
-            <h1 className="font-display text-2xl text-surface-DEFAULT">Admin Login</h1>
-            <p className="font-body text-sm text-ink-400 mt-1">Sign in to manage your portfolio</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-5">
-            {/* Email */}
-            <div>
-              <label className="label">Email Address</label>
-              <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-500" size={16} />
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="input-field pl-11"
-                  placeholder="admin@example.com"
-                  required
-                  autoComplete="email"
-                />
-              </div>
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="label">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-ink-500" size={16} />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input-field pl-11 pr-11"
-                  placeholder="••••••••"
-                  required
-                  autoComplete="current-password"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-ink-500 hover:text-ink-300 transition-colors"
-                >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full btn-primary justify-center py-3.5 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isLoading ? (
-                <><Loader2 className="animate-spin" size={16} /> Signing in...</>
-              ) : (
-                'Sign In'
-              )}
-            </button>
-          </form>
-
-          <p className="font-mono text-xs text-ink-600 text-center mt-6">
-            Portfolio Admin Panel · Protected Route
-          </p>
+    <main className="min-h-screen bg-neutral-50 flex flex-col">
+      <header className="border-b border-neutral-200 bg-white">
+        <div className="container-app h-14 flex items-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-2 text-sm text-neutral-600 hover:text-neutral-900"
+          >
+            <ArrowLeft size={16} /> Back to site
+          </Link>
         </div>
-      </motion.div>
+      </header>
+
+      <div className="flex-1 flex items-center justify-center p-5">
+        {/* Soft brand background */}
+        <div className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[400px] h-[400px] bg-brand-100/50 rounded-full blur-[120px] pointer-events-none" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="relative w-full max-w-md"
+        >
+          <div className="card p-7 md:p-8">
+            <div className="text-center mb-7">
+              <div className="w-14 h-14 rounded-2xl bg-brand-600 text-white flex items-center justify-center mx-auto mb-4 font-display text-xl font-semibold">
+                A
+              </div>
+              <h1 className="font-display text-2xl text-neutral-900">Admin sign in</h1>
+              <p className="text-sm text-neutral-500 mt-1">
+                Manage your portfolio content
+              </p>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="email" className="form-label">
+                  Email
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                    size={16}
+                  />
+                  <input
+                    id="email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="input pl-11"
+                    placeholder="you@example.com"
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="password" className="form-label">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+                    size={16}
+                  />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="input pl-11 pr-11"
+                    placeholder="••••••••"
+                    required
+                    autoComplete="current-password"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="btn-primary w-full py-3"
+              >
+                {submitting ? (
+                  <>
+                    <Spinner /> Signing in…
+                  </>
+                ) : (
+                  'Sign in'
+                )}
+              </button>
+            </form>
+
+            <p className="text-xs text-neutral-400 text-center mt-6 font-mono">
+              Protected route — admin only
+            </p>
+          </div>
+        </motion.div>
+      </div>
     </main>
   )
 }

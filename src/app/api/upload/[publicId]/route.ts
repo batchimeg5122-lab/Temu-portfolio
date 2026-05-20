@@ -1,23 +1,16 @@
-import { NextRequest } from 'next/server'
-import { verifyAuthToken, successResponse, errorResponse, unauthorizedResponse } from '@/lib/auth'
-import { deleteFromCloudinary } from '@/lib/cloudinary'
+export const dynamic = 'force-dynamic'
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: { publicId: string } }
-) {
-  const auth = await verifyAuthToken(request)
-  if (!auth.authenticated) return unauthorizedResponse(auth.error)
+import { jsonOk, jsonError, withAdmin } from '@/lib/api'
+import { deleteFile } from '@/lib/cloudinary'
 
+export const DELETE = withAdmin<{ publicId: string }>(async (_request, { params }) => {
   try {
     const publicId = decodeURIComponent(params.publicId)
-    const result = await deleteFromCloudinary(publicId)
-
-    if (!result.success) return errorResponse('Delete failed')
-
-    return successResponse(null, 'File deleted')
+    const result = await deleteFile(publicId)
+    if (!result.success) return jsonError(result.error ?? 'Delete failed')
+    return jsonOk(null, 'File deleted')
   } catch (error) {
-    console.error('DELETE /api/upload/[publicId] error:', error)
-    return errorResponse('Delete failed')
+    console.error('DELETE /api/upload/[publicId]:', error)
+    return jsonError('Delete failed')
   }
-}
+})

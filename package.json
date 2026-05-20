@@ -1,12 +1,13 @@
 {
   "name": "developer-portfolio",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "next": "14.2.5",
@@ -18,10 +19,7 @@
     "next-cloudinary": "^6.13.0",
     "framer-motion": "^11.3.19",
     "react-hot-toast": "^2.4.1",
-    "react-hook-form": "^7.52.2",
     "react-dropzone": "^14.2.3",
-    "react-markdown": "^9.0.1",
-    "react-syntax-highlighter": "^15.5.0",
     "lucide-react": "^0.417.0",
     "clsx": "^2.1.1",
     "tailwind-merge": "^2.4.0",
@@ -34,7 +32,6 @@
     "@types/node": "^20.14.13",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
-    "@types/react-syntax-highlighter": "^15.5.13",
     "tailwindcss": "^3.4.6",
     "autoprefixer": "^10.4.19",
     "postcss": "^8.4.40",

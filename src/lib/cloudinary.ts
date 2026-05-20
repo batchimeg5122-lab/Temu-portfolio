@@ -1,4 +1,4 @@
-import { v2 as cloudinary } from 'cloudinary'
+import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary'
 
 cloudinary.config({
   cloud_name: process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME,
@@ -14,48 +14,52 @@ export const CLOUDINARY_FOLDERS = {
   AVATAR: 'portfolio/avatar',
   MEDIA: 'portfolio/media',
   RESUME: 'portfolio/resume',
-}
+} as const
 
-export async function uploadToCloudinary(
-  file: string,
+export async function uploadFile(
+  fileDataUri: string,
   folder: string,
-  options?: Record<string, unknown>
-) {
+  options: Record<string, unknown> = {},
+): Promise<{ success: true; data: UploadApiResponse } | { success: false; error: string }> {
   try {
-    const result = await cloudinary.uploader.upload(file, {
+    const result = await cloudinary.uploader.upload(fileDataUri, {
       folder,
       resource_type: 'auto',
+      use_filename: false,
+      unique_filename: true,
+      overwrite: false,
       ...options,
     })
     return { success: true, data: result }
-  } catch (error) {
-    console.error('Cloudinary upload error:', error)
-    return { success: false, error: 'Upload failed' }
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Upload failed'
+    console.error('Cloudinary upload error:', msg)
+    return { success: false, error: msg }
   }
 }
 
-export async function deleteFromCloudinary(publicId: string, resourceType: string = 'image') {
+export async function deleteFile(publicId: string, resourceType: 'image' | 'video' | 'raw' = 'image') {
   try {
-    const result = await cloudinary.uploader.destroy(publicId, {
-      resource_type: resourceType as 'image' | 'video' | 'raw',
-    })
+    const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType })
     return { success: true, data: result }
-  } catch (error) {
-    console.error('Cloudinary delete error:', error)
-    return { success: false, error: 'Delete failed' }
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Delete failed'
+    console.error('Cloudinary delete error:', msg)
+    return { success: false, error: msg }
   }
 }
 
-export async function getCloudinaryImages(folder: string) {
+export async function listFiles(folder: string, max = 50) {
   try {
     const result = await cloudinary.search
       .expression(`folder:${folder}`)
       .sort_by('created_at', 'desc')
-      .max_results(50)
+      .max_results(max)
       .execute()
-    return { success: true, data: result.resources }
-  } catch (error) {
-    console.error('Cloudinary search error:', error)
-    return { success: false, error: 'Search failed' }
+    return { success: true, data: result.resources as Record<string, unknown>[] }
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'List failed'
+    console.error('Cloudinary list error:', msg)
+    return { success: false, error: msg }
   }
 }

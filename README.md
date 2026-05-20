@@ -1,246 +1,250 @@
-# 🚀 Developer Portfolio
+# Developer Portfolio · v2.0
 
-> Modern, full-stack developer portfolio built with **Next.js 14**, **Firebase**, and **Cloudinary** — with a powerful admin panel for content management.
+A full-stack developer portfolio with a built-in **conversation system** — visitors can message you and you can reply back in a real chat thread, all through the admin panel.
 
-![Tech Stack](https://img.shields.io/badge/Next.js-14-black) ![Firebase](https://img.shields.io/badge/Firebase-10-orange) ![Cloudinary](https://img.shields.io/badge/Cloudinary-2-blue) ![TypeScript](https://img.shields.io/badge/TypeScript-5-blue) ![Tailwind](https://img.shields.io/badge/Tailwind-3-cyan)
-
----
-
-## ✨ Features
-
-### Public Portfolio
-- 🎨 Stunning dark-themed UI with custom animations (Framer Motion)
-- 📱 Fully responsive across all devices
-- ⚡ Lightning-fast with Next.js App Router & Server Components
-- 🔍 SEO optimized with metadata & Open Graph
-- 📬 Contact form with Firebase storage
-
-### Admin Panel (`/admin`)
-- 🔐 Secure Firebase Authentication (email/password)
-- 📁 **Projects** — Create, edit, publish/unpublish, delete
-- 👤 **About** — Bio, skills, experience, education, social links
-- 🖼️ **Media Library** — Cloudinary-powered drag-and-drop upload
-- 💬 **Messages** — Read, star, reply to contact form submissions
-- 📊 **Dashboard** — Stats overview and quick actions
+![Tech](https://img.shields.io/badge/Next.js-14-black) ![TS](https://img.shields.io/badge/TypeScript-5-blue) ![Firebase](https://img.shields.io/badge/Firebase-10-orange) ![Tailwind](https://img.shields.io/badge/Tailwind-3-cyan)
 
 ---
 
-## 🛠️ Tech Stack
+## What's new in v2
 
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 14 (App Router) |
-| Language | TypeScript |
-| Styling | Tailwind CSS |
-| Animation | Framer Motion |
-| Auth | Firebase Authentication |
-| Database | Firestore |
-| Media | Cloudinary |
-| Deployment | Vercel |
-| Version Control | GitHub |
+This is a full refactor with a brand-new design system and a **two-way conversation feature**:
+
+- **Editorial Modern design** — clean light theme, indigo accent, Inter + Fraunces typography. Replaces the previous dark/neon look.
+- **Conversation threads** — the contact form now creates a private thread. Admin can reply directly from the dashboard, and the visitor sees the response in a chat-like view from their browser.
+- **No email infrastructure required** — replies happen in-app, with `accessToken` stored in the visitor's `localStorage`.
+- **Cleaner code architecture** — every API route uses a `withAdmin` higher-order wrapper, all server logic is moved out of route handlers into `lib/`, types are richer, components are composable.
+- **Bug fixes** — the previous `/admin/projects/new/page.tsx` had an infinite redirect; the dynamic `[id]` route now correctly handles both `new` and edit modes.
 
 ---
 
-## 📁 Project Structure
+## Conversation flow
+
+```
+Visitor opens "/" → fills out ContactForm
+       │
+       ▼
+  POST /api/contact
+       │
+       ▼
+  Thread + first message created in Firestore
+       │
+       ├── threadId + accessToken returned to visitor
+       │       │
+       │       ▼
+       │   Saved to localStorage (useThreadStorage hook)
+       │       │
+       │       ▼
+       │   Visitor sees inbox link in nav, opens
+       │   /conversations/[threadId]?token=...
+       │       │
+       │       ▼
+       │   ThreadView (as="guest") loads messages
+       │   and lets them reply
+       │
+       └── Appears in admin /admin/messages
+               │
+               ▼
+           Admin clicks → /admin/messages/[threadId]
+               │
+               ▼
+           ThreadView (as="admin") with full controls
+           (star, archive, delete, reply)
+```
+
+---
+
+## Tech stack
+
+| Layer       | Tools                                          |
+| ----------- | ---------------------------------------------- |
+| Framework   | Next.js 14 (App Router) · TypeScript           |
+| Styling     | Tailwind CSS 3 with custom design tokens       |
+| Auth        | Firebase Authentication (email/password)        |
+| Database    | Cloud Firestore                                |
+| Media       | Cloudinary                                     |
+| UI / motion | Framer Motion, lucide-react                    |
+| Forms       | react-dropzone, react-hot-toast                |
+
+---
+
+## Project structure
 
 ```
 src/
 ├── app/
-│   ├── page.tsx                  # Public portfolio homepage
-│   ├── projects/page.tsx         # All projects listing
+│   ├── layout.tsx                          # Root layout + Toaster
+│   ├── page.tsx                            # Public homepage
+│   ├── projects/page.tsx                   # All projects (public)
+│   ├── conversations/[threadId]/page.tsx   # Guest chat view  ⭐ NEW
 │   ├── admin/
-│   │   ├── layout.tsx            # Admin layout + sidebar
-│   │   ├── login/page.tsx        # Admin login
-│   │   ├── dashboard/page.tsx    # Dashboard overview
+│   │   ├── layout.tsx                      # Admin chrome (sidebar)
+│   │   ├── login/page.tsx
+│   │   ├── dashboard/page.tsx
 │   │   ├── projects/
-│   │   │   ├── page.tsx          # Projects list
-│   │   │   └── [id]/page.tsx     # Create/edit project
-│   │   ├── about/page.tsx        # About page editor
-│   │   ├── media/page.tsx        # Media library
-│   │   └── messages/page.tsx     # Messages inbox
+│   │   │   ├── page.tsx                    # List
+│   │   │   └── [id]/page.tsx               # Create or edit (handles "new")
+│   │   ├── about/page.tsx
+│   │   ├── media/page.tsx
+│   │   └── messages/
+│   │       ├── page.tsx                    # Threads list
+│   │       └── [threadId]/page.tsx         # Thread detail with chat  ⭐ NEW
 │   └── api/
-│       ├── projects/             # Projects CRUD API
-│       ├── about/                # About data API
-│       ├── upload/               # Cloudinary upload API
-│       ├── messages/             # Contact messages API
-│       └── admin/stats/          # Dashboard stats API
-├── components/                   # Reusable components
+│       ├── projects/[id]/route.ts
+│       ├── about/route.ts
+│       ├── contact/route.ts                # Visitor → start thread
+│       ├── conversations/                  # ⭐ NEW
+│       │   ├── route.ts                    # List (admin)
+│       │   └── [threadId]/route.ts         # GET/POST/PATCH/DELETE
+│       ├── upload/{,[publicId],check}/route.ts
+│       └── admin/stats/route.ts
+├── components/
+│   ├── ui/        Avatar, Skeleton, Spinner, EmptyState
+│   ├── layout/    SiteNav, SiteFooter
+│   ├── portfolio/ ContactForm, ProjectCard
+│   └── messages/  ThreadView                  ⭐ NEW (shared chat UI)
 ├── hooks/
-│   ├── useAuth.ts                # Firebase auth hook
-│   └── useProjects.ts            # Projects data hook
+│   ├── useAuth.ts
+│   ├── useApi.ts             apiFetch, useApi, useDebounce
+│   └── useThreadStorage.ts   ⭐ NEW: persists guest thread tokens
 ├── lib/
-│   ├── firebase.ts               # Firebase client config
-│   ├── firebase-admin.ts         # Firebase Admin SDK
-│   ├── cloudinary.ts             # Cloudinary config & helpers
-│   ├── auth.ts                   # API auth middleware
-│   └── utils.ts                  # Utility functions
-├── types/index.ts                # TypeScript types
-└── styles/globals.css            # Global styles
+│   ├── api.ts                jsonOk/jsonError + withAdmin wrapper
+│   ├── firebase.ts           Client SDK
+│   ├── firebase-admin.ts     Admin SDK
+│   ├── cloudinary.ts
+│   ├── threads.ts            ⭐ NEW: server-side thread CRUD
+│   └── utils.ts
+├── styles/globals.css        Design tokens + component classes
+└── types/index.ts            Project, About, ConversationThread, ChatMessage…
 ```
 
 ---
 
-## 🚀 Getting Started
+## Setup
 
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-- Firebase project
-- Cloudinary account
-- Git
-
-### 1. Clone & Install
+### 1. Install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/developer-portfolio.git
-cd developer-portfolio
 npm install
+cp .env.example .env.local   # then fill in
 ```
 
-### 2. Firebase Setup
+### 2. Firebase
 
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Create a new project
-3. Enable **Authentication** → Email/Password sign-in
-4. Create a user account for yourself (the admin)
-5. Enable **Firestore Database** → Start in production mode
-6. Add Firestore security rules:
+1. Create a Firebase project.
+2. Enable **Authentication → Email/Password** and create one user (your admin).
+3. Enable **Firestore** in production mode.
+4. Deploy the included `firestore.rules` and `firestore.indexes.json`:
+   ```bash
+   firebase deploy --only firestore
+   ```
+5. Generate a **service account** key (Project settings → Service accounts).
 
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Public read for portfolio data
-    match /projects/{id} {
-      allow read: if resource.data.status == 'published';
-      allow write: if request.auth != null;
-    }
-    match /about/{id} {
-      allow read: if true;
-      allow write: if request.auth != null;
-    }
-    // Messages: anyone can write, only auth can read
-    match /messages/{id} {
-      allow create: if true;
-      allow read, update, delete: if request.auth != null;
-    }
-  }
-}
-```
+### 3. Cloudinary
 
-7. Go to **Project Settings** → **Service Accounts** → Generate new private key
-8. Note your web app config keys
+Get your **Cloud Name**, **API Key**, **API Secret** from the dashboard. Make sure the API key has Upload + Write permissions.
 
-### 3. Cloudinary Setup
+### 4. Environment
 
-1. Sign up at [Cloudinary](https://cloudinary.com/)
-2. Get your **Cloud Name**, **API Key**, **API Secret** from the dashboard
-3. Create a folder called `portfolio` in your Media Library
-
-### 4. Environment Variables
-
-```bash
-cp .env.example .env.local
-```
-
-Fill in `.env.local`:
+Fill `.env.local`:
 
 ```env
-# Firebase Client
-NEXT_PUBLIC_FIREBASE_API_KEY=...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-NEXT_PUBLIC_FIREBASE_APP_ID=...
+# Firebase client
+NEXT_PUBLIC_FIREBASE_API_KEY=…
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=…
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=…
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=…
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=…
+NEXT_PUBLIC_FIREBASE_APP_ID=…
 
-# Firebase Admin (from service account JSON)
-FIREBASE_ADMIN_PROJECT_ID=...
-FIREBASE_ADMIN_CLIENT_EMAIL=...
-FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+# Firebase admin
+FIREBASE_ADMIN_PROJECT_ID=…
+FIREBASE_ADMIN_CLIENT_EMAIL=…
+FIREBASE_ADMIN_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----\n"
 
 # Cloudinary
-NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=...
-CLOUDINARY_API_KEY=...
-CLOUDINARY_API_SECRET=...
+NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME=…
+CLOUDINARY_API_KEY=…
+CLOUDINARY_API_SECRET=…
 
-# Admin
-ADMIN_EMAIL=your@email.com
+# Only this email can sign into /admin
+ADMIN_EMAIL=you@example.com
 ```
 
-### 5. Run Development Server
+### 5. Run
 
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) — your portfolio is live!
-
-Admin panel: [http://localhost:3000/admin/login](http://localhost:3000/admin/login)
+- Site: <http://localhost:3000>
+- Admin: <http://localhost:3000/admin/login>
 
 ---
 
-## 📦 Deployment (Vercel)
+## Conversation API reference
 
-### Option A: Vercel CLI
+### `POST /api/contact`
 
-```bash
-npm i -g vercel
-vercel login
-vercel
+Public. Creates a new thread + first message.
+
+```json
+{ "name": "...", "email": "...", "subject": "...", "message": "..." }
 ```
 
-### Option B: GitHub Integration
+Returns `{ threadId, accessToken, subject }`. Store these client-side — the `accessToken` is the **only** way for a guest to read or reply later.
 
-1. Push your code to GitHub:
-```bash
-git init
-git add .
-git commit -m "🚀 Initial portfolio setup"
-git remote add origin https://github.com/YOUR_USERNAME/developer-portfolio.git
-git push -u origin main
+### `GET /api/conversations` (admin)
+
+Returns all threads, newest first.
+
+### `GET /api/conversations/[threadId]`
+
+Returns `{ thread, messages }`. Auth via either:
+- Admin Bearer token, **or**
+- `?token=<accessToken>` query string, or `x-thread-token` header (guest).
+
+Opening also marks the conversation as read for the viewer.
+
+### `POST /api/conversations/[threadId]`
+
+Append a message. Works for both admin (replies) and guest (follow-up).
+
+```json
+{ "body": "Thanks for getting back to me!" }
 ```
 
-2. Go to [vercel.com](https://vercel.com) → Import your GitHub repo
-3. Add all environment variables from `.env.local`
-4. Click **Deploy** 🚀
+### `PATCH /api/conversations/[threadId]` (admin)
 
-### Important: Firebase Private Key on Vercel
-When adding `FIREBASE_ADMIN_PRIVATE_KEY` to Vercel, paste the **entire value** including the `-----BEGIN PRIVATE KEY-----` header, with actual newlines (not `\n`).
+Update `starred` or `archived`.
 
----
+### `DELETE /api/conversations/[threadId]` (admin)
 
-## 🎨 Customization
-
-### Colors & Fonts
-Edit `tailwind.config.ts` and `src/styles/globals.css`:
-- Primary accent: `#E8FF00` (neon yellow)
-- Background: `#0D0D0D` (near-black)
-- Fonts: DM Serif Display + Instrument Sans + DM Mono
-
-### Content
-All content is managed through the admin panel at `/admin`. No code changes needed!
-
-### Adding New Sections
-1. Add a new page under `src/app/admin/`
-2. Add the API route under `src/app/api/`
-3. Add the nav link in `src/app/admin/layout.tsx`
+Permanently removes the thread and all messages.
 
 ---
 
-## 🔒 Security
+## Customising the design
 
-- API routes are protected with Firebase ID token verification
-- Only `ADMIN_EMAIL` can access admin functionality
-- Firestore rules enforce data access policies
-- No sensitive keys exposed to the client
+Design tokens live in two places:
 
----
+- **`tailwind.config.ts`** — colors, fonts, shadows, animations
+- **`src/styles/globals.css`** — component classes (`.btn-primary`, `.card`, `.input`, `.msg-bubble-*`, etc.) and CSS variables
 
-## 📝 License
-
-MIT — free to use and customize for your own portfolio.
+The accent color is `--brand: #4F46E5` (Indigo 600). Change it in both places to rebrand.
 
 ---
 
-**Built with ❤️ using Next.js, Firebase & Cloudinary**
+## Deployment
+
+Push to GitHub, import on Vercel, add all env vars from `.env.local`. For `FIREBASE_ADMIN_PRIVATE_KEY`, paste the full key with real newlines (not `\n`).
+
+```bash
+npm run build
+```
+
+---
+
+## License
+
+MIT.

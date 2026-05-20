@@ -1,37 +1,48 @@
-import { NextRequest } from 'next/server'
+export const dynamic = 'force-dynamic'
+
 import { adminDb } from '@/lib/firebase-admin'
-import { verifyAuthToken, successResponse, errorResponse, unauthorizedResponse } from '@/lib/auth'
+import { jsonOk, jsonError, withAdmin } from '@/lib/api'
+import type { Project, ConversationThread, DashboardStats } from '@/types'
 
-export async function GET(request: NextRequest) {
-  const auth = await verifyAuthToken(request)
-  if (!auth.authenticated) return unauthorizedResponse(auth.error)
-
+export const GET = withAdmin(async () => {
   try {
-    const [projectsSnap, messagesSnap] = await Promise.all([
+    const [projectsSnap, threadsSnap] = await Promise.all([
       adminDb.collection('projects').get(),
-      adminDb.collection('messages').get(),
+      adminDb.collection('conversations').get(),
     ])
 
-    const projects = projectsSnap.docs.map(d => d.data())
-    const messages = messagesSnap.docs.map(d => d.data())
+    const projects = projectsSnap.docs.map((d) => d.data() as Project)
+    const threads = threadsSnap.docs.map((d) => d.data() as ConversationThread)
 
-    const recentProjects = projects
+    const recentProjects = [...projects]
       .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
       .slice(0, 5)
-      .map(p => ({ id: p.id, title: p.title, status: p.status, updatedAt: p.updatedAt }))
+      .map((p) => ({ id: p.id, title: p.title, status: p.status, updatedAt: p.updatedAt }))
 
-    const stats = {
+    const recentThreads = [...threads]
+      .sort((a, b) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime())
+      .slice(0, 5)
+      .map((t) => ({
+        id: t.id,
+        guestName: t.guestName,
+        subject: t.subject,
+        lastMessageAt: t.lastMessageAt,
+        unreadByAdmin: t.unreadByAdmin,
+      }))
+
+    const stats: DashboardStats = {
       totalProjects: projects.length,
-      publishedProjects: projects.filter(p => p.status === 'published').length,
-      totalMessages: messages.length,
-      unreadMessages: messages.filter(m => !m.read).length,
-      totalMedia: 0, // Would require Cloudinary API call
+      publishedProjects: projects.filter((p) => p.status === 'published').length,
+      totalThreads: threads.length,
+      unreadThreads: threads.filter((t) => t.unreadByAdmin > 0).length,
+      totalMedia: 0, // Cloudinary дуудлага хийхгүй (стат хурдан байх)
       recentProjects,
+      recentThreads,
     }
 
-    return successResponse(stats)
+    return jsonOk(stats)
   } catch (error) {
-    console.error('GET /api/admin/stats error:', error)
-    return errorResponse('Failed to fetch stats')
+    console.error('GET /api/admin/stats:', error)
+    return jsonError('Failed to fetch stats')
   }
-}
+})

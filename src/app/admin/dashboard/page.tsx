@@ -1,92 +1,86 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { FolderKanban, MessageSquare, Image, Eye, TrendingUp, Clock } from 'lucide-react'
+import { useEffect, useState, useCallback } from 'react'
 import Link from 'next/link'
+import { motion } from 'framer-motion'
+import {
+  FolderKanban,
+  MessageSquare,
+  Image as ImageIcon,
+  Eye,
+  TrendingUp,
+  Clock,
+  ArrowRight,
+  Inbox,
+} from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { formatDate } from '@/lib/utils'
-
-interface Stats {
-  totalProjects: number
-  publishedProjects: number
-  totalMessages: number
-  unreadMessages: number
-  totalMedia: number
-  recentProjects: Array<{ id: string; title: string; status: string; updatedAt: string }>
-}
+import { Skeleton } from '@/components/ui/Skeleton'
+import { Avatar } from '@/components/ui/Avatar'
+import { formatRelativeTime, formatShortDate } from '@/lib/utils'
+import type { DashboardStats } from '@/types'
 
 export default function DashboardPage() {
   const { user, getAuthHeaders } = useAuth()
-  const [stats, setStats] = useState<Stats | null>(null)
+  const [stats, setStats] = useState<DashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    async function fetchStats() {
-      try {
-        const headers = await getAuthHeaders()
-        const res = await fetch('/api/admin/stats', { headers: headers as Record<string, string> })
-        const data = await res.json()
-        if (data.success) setStats(data.data)
-      } catch (err) {
-        console.error(err)
-        // Set mock data for demo
-        setStats({
-          totalProjects: 8,
-          publishedProjects: 6,
-          totalMessages: 14,
-          unreadMessages: 3,
-          totalMedia: 24,
-          recentProjects: [
-            { id: '1', title: 'Portfolio Website', status: 'published', updatedAt: new Date().toISOString() },
-            { id: '2', title: 'E-commerce App', status: 'published', updatedAt: new Date().toISOString() },
-          ],
-        })
-      } finally {
-        setLoading(false)
-      }
+  const load = useCallback(async () => {
+    try {
+      const headers = await getAuthHeaders()
+      const res = await fetch('/api/admin/stats', { headers })
+      const json = await res.json()
+      if (json.success) setStats(json.data)
+    } catch {
+      // silent
+    } finally {
+      setLoading(false)
     }
-    fetchStats()
   }, [getAuthHeaders])
 
-  const statCards = [
+  useEffect(() => {
+    load()
+  }, [load])
+
+  const cards = [
     {
-      label: 'Total Projects',
+      label: 'Projects',
       value: stats?.totalProjects ?? 0,
       sub: `${stats?.publishedProjects ?? 0} published`,
       icon: FolderKanban,
       href: '/admin/projects',
-      color: 'text-accent',
-      bg: 'bg-accent/10',
+      tone: 'bg-brand-50 text-brand-600',
     },
     {
-      label: 'Messages',
-      value: stats?.totalMessages ?? 0,
-      sub: `${stats?.unreadMessages ?? 0} unread`,
+      label: 'Conversations',
+      value: stats?.totalThreads ?? 0,
+      sub: `${stats?.unreadThreads ?? 0} unread`,
       icon: MessageSquare,
       href: '/admin/messages',
-      color: 'text-accent-cool',
-      bg: 'bg-accent-cool/10',
+      tone: 'bg-teal-50 text-teal-600',
     },
     {
-      label: 'Media Files',
-      value: stats?.totalMedia ?? 0,
+      label: 'Media',
+      value: stats?.totalMedia ?? '—',
       sub: 'images & videos',
-      icon: Image,
+      icon: ImageIcon,
       href: '/admin/media',
-      color: 'text-accent-warm',
-      bg: 'bg-accent-warm/10',
+      tone: 'bg-amber-50 text-amber-600',
     },
     {
-      label: 'Portfolio Views',
-      value: '—',
-      sub: 'analytics',
+      label: 'Site',
+      value: 'Live',
+      sub: 'public portfolio',
       icon: Eye,
       href: '/',
-      color: 'text-ink-300',
-      bg: 'bg-ink-700/30',
+      tone: 'bg-neutral-100 text-neutral-700',
     },
   ]
+
+  const today = new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
 
   return (
     <div className="max-w-6xl mx-auto">
@@ -96,120 +90,190 @@ export default function DashboardPage() {
         animate={{ opacity: 1, y: 0 }}
         className="mb-8"
       >
-        <p className="font-mono text-xs text-accent tracking-widest uppercase mb-1">
-          {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-        </p>
-        <h1 className="font-display text-3xl text-surface-DEFAULT">
-          Welcome back{user?.displayName ? `, ${user.displayName}` : ''}
-          <span className="text-accent">.</span>
+        <p className="eyebrow mb-2">{today}</p>
+        <h1 className="display-3 mb-1">
+          Welcome back{user?.displayName ? `, ${user.displayName}` : ''} ✦
         </h1>
-        <p className="font-body text-sm text-ink-400 mt-1">Here&apos;s what&apos;s happening with your portfolio.</p>
+        <p className="text-neutral-500">Here&apos;s what&apos;s happening across your site.</p>
       </motion.div>
 
       {/* Stat cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        {statCards.map((card, i) => {
+        {cards.map((card, i) => {
           const Icon = card.icon
           return (
             <motion.div
               key={card.label}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
+              transition={{ delay: i * 0.04 }}
             >
-              <Link href={card.href} className="block card-dark p-5 hover:scale-[1.02] transition-all duration-200">
-                <div className={`w-9 h-9 rounded-xl ${card.bg} flex items-center justify-center mb-3`}>
-                  <Icon className={card.color} size={18} />
+              <Link
+                href={card.href}
+                className="card-hover p-5 block h-full"
+              >
+                <div className={`w-10 h-10 rounded-xl ${card.tone} flex items-center justify-center mb-3`}>
+                  <Icon size={18} />
                 </div>
-                <p className={`font-display text-3xl ${card.color} mb-0.5`}>
-                  {loading ? <span className="skeleton w-8 h-8 inline-block rounded" /> : card.value}
-                </p>
-                <p className="font-body text-xs text-ink-400">{card.label}</p>
-                <p className="font-mono text-xs text-ink-600 mt-0.5">{card.sub}</p>
+                {loading ? (
+                  <Skeleton className="h-8 w-16 mb-1" />
+                ) : (
+                  <p className="font-display text-3xl text-neutral-900">{card.value}</p>
+                )}
+                <p className="text-xs text-neutral-500 mt-0.5">{card.label}</p>
+                <p className="text-[11px] text-neutral-400 mt-0.5">{card.sub}</p>
               </Link>
             </motion.div>
           )
         })}
       </div>
 
-      {/* Recent Activity & Quick Actions */}
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Recent Projects */}
+      {/* Recent activity */}
+      <div className="grid lg:grid-cols-2 gap-5">
+        {/* Recent conversations */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2 }}
-          className="card-dark p-6"
+          transition={{ delay: 0.15 }}
+          className="card p-5"
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Clock size={16} className="text-accent" />
-              <h2 className="font-body font-semibold text-surface text-sm">Recent Projects</h2>
+              <Inbox size={14} className="text-brand-600" />
+              <h2 className="font-medium text-sm text-neutral-900">Recent conversations</h2>
             </div>
-            <Link href="/admin/projects" className="font-mono text-xs text-accent hover:underline">
+            <Link
+              href="/admin/messages"
+              className="text-xs text-brand-600 hover:underline font-medium"
+            >
               View all
             </Link>
           </div>
-          <div className="space-y-3">
+          <div className="space-y-1.5">
             {loading ? (
-              [1, 2, 3].map(i => (
-                <div key={i} className="skeleton h-12 rounded-xl" />
-              ))
-            ) : stats?.recentProjects.length ? (
-              stats.recentProjects.map((project) => (
-                <div key={project.id} className="flex items-center justify-between p-3 rounded-xl bg-surface-elevated">
-                  <div>
-                    <p className="font-body text-sm text-surface">{project.title}</p>
-                    <p className="font-mono text-xs text-ink-500">{formatDate(project.updatedAt)}</p>
+              [0, 1, 2].map((i) => <Skeleton key={i} className="h-14 rounded-xl" />)
+            ) : stats?.recentThreads?.length ? (
+              stats.recentThreads.map((t) => (
+                <Link
+                  key={t.id}
+                  href={`/admin/messages/${t.id}`}
+                  className="flex items-center gap-3 p-2.5 rounded-xl hover:bg-neutral-50 transition-colors group"
+                >
+                  <Avatar name={t.guestName} size="sm" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-medium text-neutral-900 truncate">
+                        {t.guestName}
+                      </p>
+                      {t.unreadByAdmin > 0 && (
+                        <span className="badge-brand text-[10px] px-1.5 py-0">
+                          {t.unreadByAdmin}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-neutral-500 truncate">{t.subject}</p>
                   </div>
-                  <span className={`badge text-xs ${
-                    project.status === 'published' ? 'badge-accent' : 'badge-muted'
-                  }`}>
-                    {project.status}
+                  <span className="text-[11px] text-neutral-400 shrink-0">
+                    {formatRelativeTime(t.lastMessageAt)}
                   </span>
-                </div>
+                </Link>
               ))
             ) : (
-              <p className="font-body text-sm text-ink-500 text-center py-4">No projects yet</p>
+              <p className="text-sm text-neutral-500 text-center py-6">No conversations yet.</p>
             )}
           </div>
         </motion.div>
 
-        {/* Quick Actions */}
+        {/* Quick actions */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.25 }}
-          className="card-dark p-6"
+          transition={{ delay: 0.2 }}
+          className="card p-5"
         >
           <div className="flex items-center gap-2 mb-4">
-            <TrendingUp size={16} className="text-accent" />
-            <h2 className="font-body font-semibold text-surface text-sm">Quick Actions</h2>
+            <TrendingUp size={14} className="text-brand-600" />
+            <h2 className="font-medium text-sm text-neutral-900">Quick actions</h2>
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             {[
-              { label: 'Add New Project', href: '/admin/projects/new', desc: 'Showcase your latest work' },
-              { label: 'Update About Info', href: '/admin/about', desc: 'Bio, skills, experience' },
-              { label: 'Upload Media', href: '/admin/media', desc: 'Images, videos, files' },
-              { label: 'Check Messages', href: '/admin/messages', desc: 'Contact form submissions' },
-            ].map((action) => (
+              { label: 'Add new project', href: '/admin/projects/new', desc: 'Showcase your latest work' },
+              { label: 'Update About info', href: '/admin/about', desc: 'Bio, skills, experience' },
+              { label: 'Upload media', href: '/admin/media', desc: 'Images, videos, files' },
+              { label: 'Check inbox', href: '/admin/messages', desc: 'Reply to people who reached out' },
+            ].map((a) => (
               <Link
-                key={action.href}
-                href={action.href}
-                className="flex items-center justify-between p-3 rounded-xl bg-surface-elevated hover:bg-ink-700/40 transition-colors group"
+                key={a.href}
+                href={a.href}
+                className="flex items-center gap-3 p-3 rounded-xl hover:bg-neutral-50 transition-colors group"
               >
-                <div>
-                  <p className="font-body text-sm text-surface group-hover:text-accent transition-colors">
-                    {action.label}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-neutral-900 group-hover:text-brand-700">
+                    {a.label}
                   </p>
-                  <p className="font-mono text-xs text-ink-500">{action.desc}</p>
+                  <p className="text-xs text-neutral-500">{a.desc}</p>
                 </div>
-                <span className="text-ink-600 group-hover:text-accent transition-colors">→</span>
+                <ArrowRight
+                  size={14}
+                  className="text-neutral-300 group-hover:text-brand-600 group-hover:translate-x-0.5 transition-all"
+                />
               </Link>
             ))}
           </div>
         </motion.div>
       </div>
+
+      {/* Recent projects (bottom) */}
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.25 }}
+        className="card p-5 mt-5"
+      >
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <Clock size={14} className="text-brand-600" />
+            <h2 className="font-medium text-sm text-neutral-900">Recent projects</h2>
+          </div>
+          <Link
+            href="/admin/projects"
+            className="text-xs text-brand-600 hover:underline font-medium"
+          >
+            View all
+          </Link>
+        </div>
+        <div className="space-y-1.5">
+          {loading ? (
+            [0, 1, 2].map((i) => <Skeleton key={i} className="h-12 rounded-xl" />)
+          ) : stats?.recentProjects?.length ? (
+            stats.recentProjects.map((p) => (
+              <Link
+                key={p.id}
+                href={`/admin/projects/${p.id}`}
+                className="flex items-center justify-between p-3 rounded-xl hover:bg-neutral-50 transition-colors"
+              >
+                <div className="min-w-0">
+                  <p className="text-sm text-neutral-900 truncate">{p.title}</p>
+                  <p className="text-[11px] text-neutral-400">{formatShortDate(p.updatedAt)}</p>
+                </div>
+                <span
+                  className={
+                    p.status === 'published'
+                      ? 'badge-success'
+                      : p.status === 'draft'
+                      ? 'badge-warning'
+                      : 'badge-neutral'
+                  }
+                >
+                  {p.status}
+                </span>
+              </Link>
+            ))
+          ) : (
+            <p className="text-sm text-neutral-500 text-center py-6">No projects yet.</p>
+          )}
+        </div>
+      </motion.div>
     </div>
   )
 }

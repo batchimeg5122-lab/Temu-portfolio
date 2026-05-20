@@ -1,4 +1,6 @@
-// ===== PROJECT TYPES =====
+// =====================================================
+// PROJECT
+// =====================================================
 export interface Project {
   id: string
   title: string
@@ -12,14 +14,18 @@ export interface Project {
   liveUrl?: string
   githubUrl?: string
   featured: boolean
-  status: 'draft' | 'published' | 'archived'
+  status: ProjectStatus
   category: string
   createdAt: string
   updatedAt: string
   order?: number
 }
 
-// ===== ABOUT TYPES =====
+export type ProjectStatus = 'draft' | 'published' | 'archived'
+
+// =====================================================
+// ABOUT
+// =====================================================
 export interface About {
   id: string
   name: string
@@ -73,7 +79,41 @@ export interface Social {
   icon: string
 }
 
-// ===== MESSAGE TYPES =====
+// =====================================================
+// CONVERSATION / THREAD (Шинэ — chat хэлбэрийн систем)
+// Хэрэглэгч мессеж бичих → admin хариу өгөх →
+// хэрэглэгч thread-ээ дахин нээж харах боломжтой.
+// =====================================================
+export interface ConversationThread {
+  id: string                     // thread id
+  guestName: string              // зочин (хэрэглэгч) нэр
+  guestEmail: string             // зочин имэйл
+  subject: string                // эхний сэдэв
+  accessToken: string            // зочны thread-ийг үзэх secret key
+  lastMessage: string            // хамгийн сүүлийн мессежийн товч
+  lastMessageAt: string          // ISO timestamp
+  unreadByAdmin: number          // админ уншаагүй тоо
+  unreadByGuest: number          // зочин уншаагүй тоо
+  starred: boolean
+  archived: boolean
+  createdAt: string
+}
+
+export type MessageSender = 'guest' | 'admin'
+
+export interface ChatMessage {
+  id: string
+  threadId: string
+  sender: MessageSender
+  body: string
+  createdAt: string
+  // server тал дээр хадгална: зочин уншсан эсэх — `readByGuest`,
+  // админ уншсан эсэх — `readByAdmin`
+  readByGuest?: boolean
+  readByAdmin?: boolean
+}
+
+// Хуучин Message төрөл (back-compat хадгалаад, аажмаар ConversationThread руу шилжүүлнэ)
 export interface Message {
   id: string
   name: string
@@ -85,7 +125,9 @@ export interface Message {
   createdAt: string
 }
 
-// ===== MEDIA TYPES =====
+// =====================================================
+// MEDIA
+// =====================================================
 export interface MediaFile {
   id: string
   publicId: string
@@ -101,7 +143,9 @@ export interface MediaFile {
   createdAt: string
 }
 
-// ===== AUTH TYPES =====
+// =====================================================
+// AUTH
+// =====================================================
 export interface AdminUser {
   uid: string
   email: string
@@ -109,7 +153,9 @@ export interface AdminUser {
   photoURL?: string
 }
 
-// ===== API RESPONSE TYPES =====
+// =====================================================
+// API SHAPE
+// =====================================================
 export interface ApiResponse<T = unknown> {
   success: boolean
   data?: T
@@ -117,7 +163,9 @@ export interface ApiResponse<T = unknown> {
   message?: string
 }
 
-// ===== CONTACT FORM =====
+// =====================================================
+// CONTACT FORM (анхны мессеж илгээх)
+// =====================================================
 export interface ContactFormData {
   name: string
   email: string
@@ -125,14 +173,15 @@ export interface ContactFormData {
   message: string
 }
 
-// ===== SITE CONFIG =====
-export interface SiteConfig {
-  id: string
-  siteName: string
-  siteDescription: string
-  seoKeywords: string[]
-  googleAnalyticsId?: string
-  maintenanceMode: boolean
-  theme: 'dark' | 'light'
-  updatedAt: string
+// =====================================================
+// DASHBOARD STATS
+// =====================================================
+export interface DashboardStats {
+  totalProjects: number
+  publishedProjects: number
+  totalThreads: number
+  unreadThreads: number
+  totalMedia: number
+  recentProjects: Array<Pick<Project, 'id' | 'title' | 'status' | 'updatedAt'>>
+  recentThreads: Array<Pick<ConversationThread, 'id' | 'guestName' | 'subject' | 'lastMessageAt' | 'unreadByAdmin'>>
 }

@@ -1,200 +1,208 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
+import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Mail, Star, Trash2, Eye, EyeOff, Loader2, Reply } from 'lucide-react'
+import { Inbox, Search, Star, Archive } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useAuth } from '@/hooks/useAuth'
-import { Message } from '@/types'
-import { formatDate, cn } from '@/lib/utils'
+import { ThreadRowSkeleton } from '@/components/ui/Skeleton'
+import { EmptyState } from '@/components/ui/EmptyState'
+import { Avatar } from '@/components/ui/Avatar'
+import { cn, formatRelativeTime } from '@/lib/utils'
+import type { ConversationThread } from '@/types'
+
+type Filter = 'all' | 'unread' | 'starred' | 'archived'
 
 export default function AdminMessagesPage() {
   const { getAuthHeaders } = useAuth()
-  const [messages, setMessages] = useState<Message[]>([])
+  const [threads, setThreads] = useState<ConversationThread[]>([])
   const [loading, setLoading] = useState(true)
-  const [selected, setSelected] = useState<Message | null>(null)
-  const [deleting, setDeleting] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
 
-  const fetchMessages = useCallback(async () => {
+  const load = useCallback(async () => {
     try {
       const headers = await getAuthHeaders()
-      const res = await fetch('/api/messages', { headers: headers as Record<string, string> })
-      const data = await res.json()
-      if (data.success) setMessages(data.data)
+      const res = await fetch('/api/conversations', { headers })
+      const json = await res.json()
+      if (json.success) setThreads(json.data)
     } catch {
-      toast.error('Failed to load messages')
+      toast.error('Failed to load conversations')
     } finally {
       setLoading(false)
     }
   }, [getAuthHeaders])
 
-  useEffect(() => { fetchMessages() }, [fetchMessages])
+  useEffect(() => {
+    load()
+  }, [load])
 
-  async function markRead(msg: Message, read: boolean) {
-    try {
-      const headers = await getAuthHeaders()
-      await fetch(`/api/messages/${msg.id}`, {
-        method: 'PATCH',
-        headers: { ...headers as Record<string, string>, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ read }),
-      })
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, read } : m))
-    } catch {
-      toast.error('Update failed')
+  const visible = threads.filter((t) => {
+    if (filter === 'unread' && t.unreadByAdmin === 0) return false
+    if (filter === 'starred' && !t.starred) return false
+    if (filter === 'archived' && !t.archived) return false
+    if (filter === 'all' && t.archived) return false // hide archived from "all" by default
+    if (search) {
+      const term = search.toLowerCase()
+      return (
+        t.guestName.toLowerCase().includes(term) ||
+        t.guestEmail.toLowerCase().includes(term) ||
+        t.subject.toLowerCase().includes(term) ||
+        t.lastMessage.toLowerCase().includes(term)
+      )
     }
-  }
+    return true
+  })
 
-  async function toggleStar(msg: Message) {
-    try {
-      const headers = await getAuthHeaders()
-      await fetch(`/api/messages/${msg.id}`, {
-        method: 'PATCH',
-        headers: { ...headers as Record<string, string>, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ starred: !msg.starred }),
-      })
-      setMessages(prev => prev.map(m => m.id === msg.id ? { ...m, starred: !m.starred } : m))
-    } catch {
-      toast.error('Update failed')
-    }
-  }
-
-  async function handleDelete(msg: Message) {
-    if (!confirm('Delete this message?')) return
-    setDeleting(msg.id)
-    try {
-      const headers = await getAuthHeaders()
-      const res = await fetch(`/api/messages/${msg.id}`, {
-        method: 'DELETE',
-        headers: headers as Record<string, string>,
-      })
-      const data = await res.json()
-      if (data.success) {
-        setMessages(prev => prev.filter(m => m.id !== msg.id))
-        if (selected?.id === msg.id) setSelected(null)
-        toast.success('Message deleted')
-      }
-    } catch {
-      toast.error('Delete failed')
-    } finally {
-      setDeleting(null)
-    }
-  }
-
-  function openMessage(msg: Message) {
-    setSelected(msg)
-    if (!msg.read) markRead(msg, true)
-  }
-
-  const unread = messages.filter(m => !m.read).length
+  const totalUnread = threads.filter((t) => t.unreadByAdmin > 0 && !t.archived).length
+  const totalStarred = threads.filter((t) => t.starred && !t.archived).length
+  const totalArchived = threads.filter((t) => t.archived).length
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="mb-8">
-        <h1 className="font-display text-3xl text-surface-DEFAULT">Messages<span className="text-accent">.</span></h1>
-        <p className="font-body text-sm text-ink-400 mt-1">
-          {messages.length} total · <span className="text-accent">{unread} unread</span>
+    <div className="max-w-5xl mx-auto">
+      {/* Header */}
+      <div className="mb-6">
+        <h1 className="display-3 mb-1">Messages</h1>
+        <p className="text-sm text-neutral-500">
+          {threads.length} {threads.length === 1 ? 'conversation' : 'conversations'} ·{' '}
+          <span className="text-brand-600 font-medium">{totalUnread} unread</span>
         </p>
       </div>
 
-      <div className="flex gap-4 h-[calc(100vh-200px)]">
-        {/* Message list */}
-        <div className="w-80 flex-shrink-0 space-y-2 overflow-y-auto">
-          {loading ? (
-            [1, 2, 3, 4, 5].map(i => <div key={i} className="skeleton h-20 rounded-xl" />)
-          ) : messages.length === 0 ? (
-            <div className="card-dark p-8 text-center">
-              <Mail className="text-ink-600 mx-auto mb-2" size={24} />
-              <p className="font-body text-sm text-ink-400">No messages yet</p>
-            </div>
-          ) : (
-            messages.map((msg, i) => (
-              <motion.button
-                key={msg.id}
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: i * 0.03 }}
-                onClick={() => openMessage(msg)}
-                className={cn(
-                  'w-full text-left p-4 rounded-xl border transition-all',
-                  selected?.id === msg.id
-                    ? 'border-accent/40 bg-accent/5'
-                    : 'border-ink-800/40 bg-surface-card hover:border-ink-700',
-                  !msg.read && 'border-l-2 border-l-accent'
-                )}
-              >
-                <div className="flex items-start justify-between gap-2 mb-1">
-                  <p className={cn('font-body text-sm truncate', !msg.read ? 'text-surface font-semibold' : 'text-ink-300')}>
-                    {msg.name}
-                  </p>
-                  {msg.starred && <Star size={12} className="text-accent flex-shrink-0 mt-0.5" />}
-                </div>
-                <p className="font-body text-xs text-ink-400 truncate mb-1">{msg.subject}</p>
-                <p className="font-mono text-xs text-ink-600">{formatDate(msg.createdAt)}</p>
-              </motion.button>
-            ))
-          )}
+      {/* Filters */}
+      <div className="flex flex-col md:flex-row gap-3 mb-5">
+        <div className="relative flex-1">
+          <Search
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none"
+            size={16}
+          />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name, email, subject…"
+            className="input pl-11"
+          />
         </div>
-
-        {/* Message detail */}
-        <div className="flex-1 card-dark overflow-hidden flex flex-col">
-          {selected ? (
-            <>
-              {/* Header */}
-              <div className="p-6 border-b border-ink-800/40">
-                <div className="flex items-start justify-between mb-4">
-                  <div>
-                    <h2 className="font-body font-semibold text-surface mb-1">{selected.subject}</h2>
-                    <p className="font-mono text-xs text-ink-400">
-                      From: <span className="text-ink-300">{selected.name}</span> &lt;{selected.email}&gt;
-                    </p>
-                    <p className="font-mono text-xs text-ink-600 mt-0.5">{formatDate(selected.createdAt)}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={() => toggleStar(selected)}
-                      className={cn('w-8 h-8 rounded-lg flex items-center justify-center transition-colors',
-                        selected.starred ? 'bg-accent text-ink' : 'bg-surface-elevated text-ink-400 hover:text-accent'
-                      )}>
-                      <Star size={14} />
-                    </button>
-                    <button onClick={() => markRead(selected, !selected.read)}
-                      className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center text-ink-400 hover:text-accent transition-colors">
-                      {selected.read ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                    <button onClick={() => handleDelete(selected)} disabled={deleting === selected.id}
-                      className="w-8 h-8 rounded-lg bg-surface-elevated flex items-center justify-center text-ink-400 hover:text-red-400 transition-colors">
-                      {deleting === selected.id ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Body */}
-              <div className="flex-1 p-6 overflow-y-auto">
-                <p className="font-body text-sm text-ink-300 leading-relaxed whitespace-pre-wrap">
-                  {selected.message}
-                </p>
-              </div>
-
-              {/* Reply */}
-              <div className="p-4 border-t border-ink-800/40">
-                <a
-                  href={`mailto:${selected.email}?subject=Re: ${selected.subject}`}
-                  className="btn-primary text-sm justify-center w-full"
-                >
-                  <Reply size={14} /> Reply via Email
-                </a>
-              </div>
-            </>
-          ) : (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="text-center">
-                <Mail className="text-ink-700 mx-auto mb-3" size={40} />
-                <p className="font-body text-sm text-ink-500">Select a message to read</p>
-              </div>
-            </div>
-          )}
+        <div className="flex gap-1 p-1 rounded-xl bg-neutral-100">
+          <FilterPill active={filter === 'all'} onClick={() => setFilter('all')}>
+            All
+          </FilterPill>
+          <FilterPill active={filter === 'unread'} onClick={() => setFilter('unread')}>
+            Unread {totalUnread > 0 && <span className="ml-1 text-[10px]">({totalUnread})</span>}
+          </FilterPill>
+          <FilterPill active={filter === 'starred'} onClick={() => setFilter('starred')}>
+            <Star size={12} className="inline" />
+            {totalStarred > 0 && <span className="ml-1 text-[10px]">({totalStarred})</span>}
+          </FilterPill>
+          <FilterPill active={filter === 'archived'} onClick={() => setFilter('archived')}>
+            <Archive size={12} className="inline" />
+            {totalArchived > 0 && <span className="ml-1 text-[10px]">({totalArchived})</span>}
+          </FilterPill>
         </div>
       </div>
+
+      {/* List */}
+      {loading ? (
+        <div className="space-y-2">
+          {[0, 1, 2, 3].map((i) => (
+            <ThreadRowSkeleton key={i} />
+          ))}
+        </div>
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={Inbox}
+          title={
+            threads.length === 0
+              ? 'No conversations yet'
+              : filter !== 'all'
+              ? `No ${filter} conversations`
+              : 'Nothing here'
+          }
+          description={
+            threads.length === 0
+              ? 'When someone messages you through the contact form, the conversation will appear here.'
+              : undefined
+          }
+        />
+      ) : (
+        <div className="space-y-2">
+          {visible.map((t, i) => (
+            <motion.div
+              key={t.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: i * 0.02 }}
+            >
+              <Link
+                href={`/admin/messages/${t.id}`}
+                className={cn(
+                  'card p-4 flex items-center gap-4 transition-all',
+                  'hover:border-brand-300 hover:shadow-medium',
+                  t.unreadByAdmin > 0 && 'border-l-4 border-l-brand-600',
+                )}
+              >
+                <Avatar name={t.guestName} size="md" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <p
+                      className={cn(
+                        'text-sm truncate',
+                        t.unreadByAdmin > 0 ? 'font-semibold text-neutral-900' : 'text-neutral-700',
+                      )}
+                    >
+                      {t.guestName}
+                    </p>
+                    {t.starred && <Star size={11} className="text-brand-500 fill-brand-500 shrink-0" />}
+                    {t.archived && <Archive size={11} className="text-neutral-400 shrink-0" />}
+                  </div>
+                  <p
+                    className={cn(
+                      'text-xs truncate',
+                      t.unreadByAdmin > 0 ? 'text-neutral-700 font-medium' : 'text-neutral-500',
+                    )}
+                  >
+                    <span className="text-neutral-400">{t.subject} · </span>
+                    {t.lastMessage}
+                  </p>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-[11px] text-neutral-400">
+                    {formatRelativeTime(t.lastMessageAt)}
+                  </span>
+                  {t.unreadByAdmin > 0 && (
+                    <span className="badge-brand text-[10px] px-1.5 py-0">{t.unreadByAdmin}</span>
+                  )}
+                </div>
+              </Link>
+            </motion.div>
+          ))}
+        </div>
+      )}
     </div>
+  )
+}
+
+function FilterPill({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
+        active
+          ? 'bg-white text-neutral-900 shadow-soft'
+          : 'text-neutral-600 hover:text-neutral-900',
+      )}
+    >
+      {children}
+    </button>
   )
 }

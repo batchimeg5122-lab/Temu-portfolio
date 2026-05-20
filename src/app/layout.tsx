@@ -4,53 +4,41 @@ import '@/styles/globals.css'
 
 export const metadata: Metadata = {
   title: {
-    default: 'Portfolio | Developer',
-    template: '%s | Portfolio',
+    default: 'Portfolio · Developer',
+    template: '%s · Portfolio',
   },
-  description: 'Full-stack developer portfolio showcasing projects, skills, and experience.',
+  description: 'Full-stack developer portfolio — projects, skills, and a direct line to me.',
   keywords: ['developer', 'portfolio', 'full-stack', 'nextjs', 'typescript'],
-  authors: [{ name: 'Developer' }],
   openGraph: {
     type: 'website',
     locale: 'en_US',
     siteName: 'Developer Portfolio',
   },
-  twitter: {
-    card: 'summary_large_image',
-  },
 }
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="antialiased">
+    <html lang="en">
+      <body>
         {children}
         <Toaster
-          position="bottom-right"
+          position="top-center"
           toastOptions={{
             style: {
-              background: '#1E1E18',
-              color: '#F5F5F0',
-              border: '1px solid rgba(232,255,0,0.2)',
+              background: '#FFFFFF',
+              color: '#18181B',
+              border: '1px solid #E4E4E7',
               borderRadius: '12px',
-              fontFamily: 'var(--font-body)',
+              fontFamily: 'var(--font-sans)',
               fontSize: '14px',
+              padding: '12px 16px',
+              boxShadow: '0 4px 16px -2px rgba(0,0,0,0.08)',
             },
             success: {
-              iconTheme: {
-                primary: '#E8FF00',
-                secondary: '#0D0D0D',
-              },
+              iconTheme: { primary: '#4F46E5', secondary: '#FFFFFF' },
             },
             error: {
-              iconTheme: {
-                primary: '#FF6B35',
-                secondary: '#0D0D0D',
-              },
+              iconTheme: { primary: '#EF4444', secondary: '#FFFFFF' },
             },
           }}
         />

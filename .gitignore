@@ -1,35 +1,9 @@
-# Dependencies
-node_modules
-/.pnp
-.pnp.js
-.yarn/install-state.gz
-
-# Testing
-/coverage
-
-# Next.js
-/.next/
-/out/
-
-# Production
-/build
-
-# Misc
-.DS_Store
-*.pem
-
-# Debug
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Local env files
-.env
-.env*.local
-
-# Vercel
+node_modules/
+.next/
+out/
+.env.local
+.env.*.local
+*.log
 .vercel
-
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
+.DS_Store
+firebase-debug.log
